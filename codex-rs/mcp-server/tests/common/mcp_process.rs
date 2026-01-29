@@ -13,6 +13,8 @@ use anyhow::Context;
 use codex_mcp_server::CodexToolCallParam;
 
 use mcp_types::CallToolRequestParams;
+use mcp_types::CancelledNotification;
+use mcp_types::CancelledNotificationParams;
 use mcp_types::ClientCapabilities;
 use mcp_types::Implementation;
 use mcp_types::InitializeRequestParams;
@@ -233,6 +235,23 @@ impl McpProcess {
         self.stdin.write_all(b"\n").await?;
         self.stdin.flush().await?;
         Ok(())
+    }
+
+    pub async fn send_cancelled_notification(
+        &mut self,
+        request_id: RequestId,
+        reason: &str,
+    ) -> anyhow::Result<()> {
+        let params = CancelledNotificationParams {
+            request_id,
+            reason: Some(reason.to_string()),
+        };
+        self.send_jsonrpc_message(JSONRPCMessage::Notification(JSONRPCNotification {
+            jsonrpc: JSONRPC_VERSION.into(),
+            method: CancelledNotification::METHOD.into(),
+            params: Some(serde_json::to_value(params)?),
+        }))
+        .await
     }
 
     async fn read_jsonrpc_message(&mut self) -> anyhow::Result<JSONRPCMessage> {
